@@ -1,7 +1,0 @@
-#!/bin/sh -e
-# Script to dispatch NetworkManager events
-
-# connectivity-change events のみチェック
-if [ "$2" = "connectivity-change" ]; then
-    /usr/bin/python3 /usr/local/bin/auto_auth.py
-fi

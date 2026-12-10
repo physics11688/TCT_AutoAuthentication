@@ -1,0 +1,67 @@
+name: Go CI
+on:
+  push:
+    branches: [go-rewrite, main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23.x'
+          cache: false
+      - run: go test -v ./...
+      - run: go vet ./...
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: windows, arch: amd64, arm: ''}
+          - {os: windows, arch: arm64, arm: ''}
+          - {os: darwin, arch: amd64, arm: ''}
+          - {os: darwin, arch: arm64, arm: ''}
+          - {os: linux, arch: amd64, arm: ''}
+          - {os: linux, arch: arm64, arm: ''}
+          - {os: linux, arch: arm, arm: '7'}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23.x'
+          cache: false
+      - name: Build
+        env:
+          GOOS: ${{ matrix.os }}
+          GOARCH: ${{ matrix.arch }}
+          GOARM: ${{ matrix.arm }}
+          CGO_ENABLED: '0'
+        run: |
+          mkdir dist
+          case "$GOOS" in
+            windows)
+              go build -trimpath -ldflags '-s -w' -o dist/tct-autoauth.exe .
+              go build -trimpath -ldflags '-s -w -H=windowsgui' -o dist/tct-autoauth-run.exe .
+              cp scripts/*windows.ps1 dist/ ;;
+            darwin)
+              go build -trimpath -ldflags '-s -w' -o dist/tct-autoauth .
+              cp scripts/*macos.sh dist/ ;;
+            linux)
+              go build -trimpath -ldflags '-s -w' -o dist/tct-autoauth .
+              cp scripts/*linux.sh dist/ ;;
+          esac
+          cp README.md dist/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tct-autoauth-${{ matrix.os }}-${{ matrix.arch }}${{ matrix.arm }}
+          path: dist/
